@@ -14,6 +14,7 @@ Justfile
 # PDF manuals should be included so that they can be linked, but not their sources
 docs/*
 !docs/*.pdf
+CONTEXT.md
 
 example-resume.pdf
 example-resume.png
