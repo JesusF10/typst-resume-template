@@ -1,79 +1,57 @@
-# Basic Resume
+# Typst Resume Template
 
-<div align="center">Version 0.2.9</div>
+A single-column Typst resume template designed for clear PDF text extraction.
+The sample uses a fictional candidate and placeholder contact information.
 
-This is a template for a simple resume. It is intended to be used as a good starting point for quickly crafting a standard resume that will properly be parsed by ATS systems. Inspiration is taken from [Jake's Resume](https://github.com/jakegut/resume) and [guided-resume-starter-cgc](https://typst.app/universe/package/guided-resume-starter-cgc/). I'm currently a college student and was unable to find a Typst resume template that fit my needs, so I wrote my own. I hope this template can be useful to others as well.
+![Sample resume for Alex Example](thumbnail.png)
 
-## Sample Resume
+## Build from this checkout
 
-![example resume](https://raw.githubusercontent.com/stuxf/basic-typst-resume-template/main/example-resume.png)
+Install Typst, then run these commands from the repository root.
 
-## Quick Start
+```sh
+./generate.sh --init
+# Edit resume.typ with your information.
+./generate.sh --input resume.typ --name "My Resume"
+```
 
-A barebones resume looks like this, which you can use to get started.
+`--init` creates an ignored `resume.typ` that imports `src/lib.typ` and preserves
+any existing copy. Running `./generate.sh` by itself builds the sample resume
+as `resume.pdf`.
+
+## Start a standalone project
+
+Install the template under Typst's local package namespace from the checkout.
+Then run `typst init` wherever you want the new project.
+
+```sh
+./scripts/package @local
+typst init @local/typst-resume-template:0.2.9 my-resume
+cd my-resume
+typst watch main.typ
+```
+
+A minimal document using the locally installed package looks like this.
 
 ```typst
-#import "@preview/basic-resume:0.2.9": *
-
-// Put your personal information here, replacing mine
-#let name = "Stephen Xu"
-#let location = "San Diego, CA"
-#let email = "stxu@hmc.edu"
-#let github = "github.com/stuxf"
-#let linkedin = "linkedin.com/in/stuxf"
-#let phone = "+1 (xxx) xxx-xxxx"
-#let personal-site = "stuxf.dev"
+#import "@local/typst-resume-template:0.2.9": *
 
 #show: resume.with(
-  author: name,
-  // All the lines below are optional. 
-  // For example, if you want to to hide your phone number:
-  // feel free to comment those lines out and they will not show.
-  location: location,
-  email: email,
-  github: github,
-  linkedin: linkedin,
-  phone: phone,
-  personal-site: personal-site,
-  accent-color: "#26428b",
-  font: "New Computer Modern",
-  paper: "us-letter",
-  author-position: left,
-  personal-info-position: left,
+  author: "Alex Example",
+  email: "alex@example.com",
+  personal-site: "https://example.com/alex",
 )
 
-/*
-* Lines that start with == are formatted into section headings
-* You can use the specific formatting functions if needed
-* The following formatting functions are listed below
-* #edu(dates: "", degree: "", gpa: "", institution: "", location: "")
-* #work(company: "", dates: "", location: "", title: "")
-* #project(dates: "", name: "", role: "", url: "")
-* #extracurriculars(activity: "", dates: "")
-* There are also the following generic functions that don't apply any formatting
-* #generic-two-by-two(top-left: "", top-right: "", bottom-left: "", bottom-right: "")
-* #generic-one-by-two(left: "", right: "")
-*/
-== Education
-
-#edu(
-  institution: "Harvey Mudd College",
-  location: "Claremont, CA",
-  dates: dates-helper(start-date: "Aug 2023", end-date: "May 2027"),
-  degree: "Bachelor's of Science, Computer Science and Mathematics",
-)
-- Cumulative GPA: 4.0\/4.0 | Dean's List, Harvey S. Mudd Merit Scholarship, National Merit Scholarship
-- Relevant Coursework: Data Structures, Program Development, Microprocessors, Abstract Algebra I: Groups and Rings, Linear Algebra, Discrete Mathematics, Multivariable & Single Variable Calculus, Principles and Practice of Comp Sci
-
-== Work Experience
+== Experience
 
 #work(
-  title: "Subatomic Shepherd and Caffeine Connoisseur",
-  location: "Atomville, CA",
-  company: "Microscopic Circus, Schrodinger's University",
-  dates: dates-helper(start-date: "May 2024", end-date: "Present"),
+  title: "Software Engineer",
+  company: "Alder Creek Software",
+  dates: dates-helper(start-date: "Jun 2024", end-date: "Present"),
 )
-- more bullet points go here
-
-// ... more headers and stuff below
+- Built a dashboard that helped support teams resolve failed imports.
 ```
+
+## Credits
+
+The layout library originated in [Basic Resume by Stephen Xu](https://github.com/stuxf/basic-typst-resume-template).

@@ -24,8 +24,8 @@ jobs:
       - name: Probe runner package cache
         uses: awalsh128/cache-apt-pkgs-action@v1
         with:
-          packages: imagemagick cargo
-          version: 1.0
+          packages: imagemagick cargo poppler-utils
+          version: 1.1
 
       - name: Install oxipng from crates.io
         uses: baptiste0928/cargo-install@v3
@@ -51,6 +51,9 @@ jobs:
 
       - name: Run test suite
         run: just test
+
+      - name: Check checkout and packaged PDFs
+        run: bash tests/smoke.sh
 
       - name: Archive diffs
         uses: actions/upload-artifact@v4

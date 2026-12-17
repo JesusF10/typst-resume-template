@@ -1,5 +1,11 @@
 #import "@preview/scienceicons:0.1.0": orcid-icon
 
+#let web-url(value) = if value.starts-with(regex("(?i)https?://")) {
+  value
+} else {
+  "https://" + value
+}
+
 #let resume(
   author: "",
   author-position: left,
@@ -20,7 +26,6 @@
   lang: "en",
   body,
 ) = {
-
   // Sets document metadata
   set document(author: author, title: author)
 
@@ -31,12 +36,12 @@
     size: font-size,
     lang: lang,
     // Disable ligatures so ATS systems do not get confused when parsing fonts.
-    ligatures: false
+    ligatures: false,
   )
 
   // Reccomended to have 0.5in margin on all sides
   set page(
-    margin: (0.5in),
+    margin: 0.5in,
     paper: paper,
   )
 
@@ -73,10 +78,10 @@
   [= #(author)]
 
   // Personal Info Helper
-  let contact-item(value, prefix: "", link-type: "") = {
+  let contact-item(value, destination: none) = {
     if value != "" {
-      if link-type != "" {
-        link(link-type + value)[#(prefix + value)]
+      if destination != none {
+        link(destination(value), value)
       } else {
         value
       }
@@ -90,13 +95,18 @@
       #{
         let items = (
           contact-item(pronouns),
-          contact-item(phone, link-type: "tel:"),
+          contact-item(phone, destination: value => "tel:" + value),
           contact-item(location),
-          contact-item(email, link-type: "mailto:"),
-          contact-item(github, link-type: "https://"),
-          contact-item(linkedin, link-type: "https://"),
-          contact-item(personal-site, link-type: "https://"),
-          contact-item(orcid, prefix: [#orcid-icon(color: rgb("#AECD54"))orcid.org/], link-type: "https://orcid.org/"),
+          contact-item(email, destination: value => "mailto:" + value),
+          contact-item(github, destination: web-url),
+          contact-item(linkedin, destination: web-url),
+          contact-item(personal-site, destination: web-url),
+          if orcid != "" {
+            let id = orcid.replace(regex("(?i)^(https?://)?orcid\\.org/"), "")
+            link(web-url("orcid.org/" + id))[
+              #orcid-icon(color: rgb("#AECD54"))orcid.org/#id
+            ]
+          },
         )
         items.filter(x => x != none).join("  |  ")
       }
@@ -109,6 +119,24 @@
   body
 }
 
+// Section components below
+#let summary(
+  content: "",
+) = {
+  pad(
+    top: 0.5em,
+    bottom: 0.5em,
+    content,
+  )
+}
+
+#let entry-row(left, right) = {
+  let empty = ("", none, [])
+  if left not in empty or right not in empty {
+    [#left #h(1fr) #right]
+  }
+}
+
 // Generic two by two component for resume
 #let generic-two-by-two(
   top-left: "",
@@ -116,10 +144,13 @@
   bottom-left: "",
   bottom-right: "",
 ) = {
-  [
-    #top-left #h(1fr) #top-right \
-    #bottom-left #h(1fr) #bottom-right
-  ]
+  let rows = (
+    entry-row(top-left, top-right),
+    entry-row(bottom-left, bottom-right),
+  ).filter(row => row != none)
+  if rows.len() > 0 {
+    block(spacing: 0.65em, rows.join(linebreak()))
+  }
 }
 
 // Generic one by two component for resume
@@ -127,9 +158,7 @@
   left: "",
   right: "",
 ) = {
-  [
-    #left #h(1fr) #right
-  ]
+  generic-two-by-two(top-left: left, top-right: right)
 }
 
 // Cannot just use normal --- ligature because ligatures are disabled for good reasons
@@ -139,6 +168,8 @@
 ) = {
   if start-date == "" {
     end-date
+  } else if end-date == "" {
+    start-date
   } else {
     start-date + " " + sym.dash.em + " " + end-date
   }
@@ -154,23 +185,17 @@
   // Makes dates on upper right like rest of components
   consistent: false,
 ) = {
-  if consistent {
-    // edu-constant style (dates top-right, location bottom-right)
-    generic-two-by-two(
-      top-left: strong(institution),
-      top-right: dates,
-      bottom-left: emph(degree),
-      bottom-right: emph(location),
-    )
-  } else {
-    // original edu style (location top-right, dates bottom-right)
-    generic-two-by-two(
-      top-left: strong(institution),
-      top-right: location,
-      bottom-left: emph(degree),
-      bottom-right: emph(dates),
-    )
-  }
+  let details = (
+    if degree != "" { emph(degree) },
+    if gpa != "" { [GPA: #gpa] },
+  ).filter(value => value != none).join(" | ")
+  let lower-right = if consistent { location } else { dates }
+  generic-two-by-two(
+    top-left: if institution != "" { strong(institution) },
+    top-right: if consistent { dates } else { location },
+    bottom-left: details,
+    bottom-right: if lower-right != "" { emph(lower-right) },
+  )
 }
 
 #let work(
@@ -180,10 +205,10 @@
   location: "",
 ) = {
   generic-two-by-two(
-    top-left: strong(title),
+    top-left: if title != "" { strong(title) },
     top-right: dates,
     bottom-left: company,
-    bottom-right: emph(location),
+    bottom-right: if location != "" { emph(location) },
   )
 }
 
@@ -193,21 +218,21 @@
   url: "",
   dates: "",
 ) = {
+  let title = if role == "" {
+    if name != "" { strong(name) }
+  } else if name == "" {
+    strong(role)
+  } else {
+    [*#role*, #name]
+  }
+  let url-link = if url != "" { link(web-url(url), url) }
   generic-one-by-two(
-    left: {
-      if role == "" {
-        [*#name* #if url != "" and dates != "" [ (#link("https://" + url)[#url])]]
-      } else {
-        [*#role*, #name #if url != "" and dates != ""  [ (#link("https://" + url)[#url])]]
-      }
+    left: if url-link == none or dates == "" { title } else if title == none {
+      url-link
+    } else {
+      [#title (#url-link)]
     },
-    right: {
-      if dates == "" and url != "" {
-        link("https://" + url)[#url]
-      } else {
-        dates
-      }
-    },
+    right: if dates == "" { url-link } else { dates },
   )
 }
 
@@ -217,13 +242,19 @@
   url: "",
   date: "",
 ) = {
-  [
-    *#name*, #issuer
-    #if url != "" {
-      [ (#link("https://" + url)[#url])]
-    }
-    #h(1fr) #date
-  ]
+  let label = (
+    if name != "" { strong(name) },
+    if issuer != "" { issuer },
+  ).filter(value => value != none).join(", ")
+  let url-link = if url != "" { link(web-url(url), url) }
+  generic-one-by-two(
+    left: if url-link == none { label } else if label == none {
+      url-link
+    } else {
+      [#label (#url-link)]
+    },
+    right: date,
+  )
 }
 
 #let extracurriculars(
@@ -231,7 +262,7 @@
   dates: "",
 ) = {
   generic-one-by-two(
-    left: strong(activity),
+    left: if activity != "" { strong(activity) },
     right: dates,
   )
 }

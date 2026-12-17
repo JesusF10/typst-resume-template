@@ -19,68 +19,52 @@ if (( $# < 1 )) || [[ "${1:-}" == "help" ]]; then
   exit 1
 fi
 
-TARGET="$(resolve-target "${1:?Missing target path, @local or @preview}")"
-echo "Install dir: $TARGET"
+target=$(resolve-target "${1:?Missing target path, @local or @preview}")
+target="${target:?}/${PKG_PREFIX:?}/${VERSION:?}"
 
-# ignore rules
-readarray -t ignores < <(grep -v '^#' .typstignore | grep '[^[:blank:]]')
+files=(
+  CHANGELOG.md
+  LICENSE
+  README.md
+  src/lib.typ
+  src/resume.typ
+  template/main.typ
+  thumbnail.png
+  typst.toml
+)
+if [[ -f "$ROOT/docs/manual.pdf" ]]; then
+  files+=(docs/manual.pdf)
+fi
 
-# recursively print all files that are not excluded via .typstignore
-function enumerate {
-	local root="$1"
-	if [[ -f "$root" ]]; then
-		echo "$root"
-	else
-		local files
-		readarray -t files < <(find "$root" \
-      -mindepth 1 -maxdepth 1 \
-      -not -name .git \
-      -not -name .typstignore)
-		# declare -p files >&2
+mkdir -p -- "$(dirname -- "$target")"
+staging="$target.lock"
+if ! mkdir -- "$staging"; then
+  printf 'Could not reserve package destination %s.\n' "$staging" >&2
+  exit 1
+fi
 
-		local f
-		for f in "${files[@]}"; do
-			local include
-			include=1
-
-			local ignore
-			for ignore in "${ignores[@]}"; do
-				if [[ "$ignore" =~ ^! ]]; then
-					ignore="${ignore:1}"
-					if [[ "$f" == ./$ignore ]]; then
-						# echo "\"$f\" matched \"!$ignore\"" >&2
-						include=1
-					fi
-				elif [[ "$f" == ./$ignore ]]; then
-					# echo "\"$f\" matched \"$ignore\"" >&2
-					include=0
-				fi
-			done
-			if [[ "$include" == 1 ]]; then
-				enumerate "$f"
-			fi
-		done
-	fi
+cleanup() {
+  if [[ -e "$staging/previous" || -L "$staging/previous" ]]; then
+    if [[ ! -e "$target" && ! -L "$target" ]]; then
+      mv -- "$staging/previous" "$target" || return 1
+    fi
+  fi
+  rm -rf -- "$staging"
 }
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
 
-# List of all files that get packaged
-readarray -t files < <(enumerate ".")
-# declare -p files >&2
-
-TMP="$(mktemp -d)"
-
-for f in "${files[@]}"; do
-  mkdir -p "$TMP/$(dirname "$f")" 2>/dev/null
-  cp -r "$ROOT/$f" "$TMP/$f"
+for file in "${files[@]}"; do
+  mkdir -p -- "$staging/package/$(dirname -- "$file")"
+  cp -- "$ROOT/$file" "$staging/package/$file"
 done
 
-TARGET="${TARGET:?}/${PKG_PREFIX:?}/${VERSION:?}"
-echo "Packaged to: $TARGET"
-if rm -r "${TARGET:?}" 2>/dev/null; then
-  echo "Overwriting existing version."
+if [[ $1 == @local ]]; then
+  sed '1s|@preview/|@local/|' "$ROOT/template/main.typ" > "$staging/package/template/main.typ"
 fi
-mkdir -p "$TARGET"
 
-# include hidden files by setting dotglob
-shopt -s dotglob
-mv "$TMP"/* "$TARGET"
+if [[ -e "$target" || -L "$target" ]]; then
+  mv -- "$target" "$staging/previous"
+fi
+mv -- "$staging/package" "$target"
+printf 'Packaged to: %s\n' "$target"
